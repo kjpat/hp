@@ -60,9 +60,6 @@ thead th{color:var(--gold-2)}
 .when{width:10.5rem;color:var(--gold-2);white-space:nowrap;font-variant-numeric:tabular-nums}
 td strong{color:#fff;font-weight:600}
 .note{font-size:.9rem;color:var(--muted);margin:1.25rem 0 0}
-.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:1.75rem;margin-top:2.5rem}
-.gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px}
-.gallery figcaption{font-size:.9rem;color:var(--muted);margin-top:.6rem}
 .checklist{padding-left:1.15rem;color:var(--muted)}
 .checklist li{margin-bottom:.5rem}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:3.5rem}
@@ -106,12 +103,11 @@ dl dd{color:var(--muted)}
  .two{gap:2rem}
  .cards,.cards.four,.creds ul{grid-template-columns:1fr 1fr}
  .creds li{padding:1rem 1rem 1rem 0}
- .gallery{grid-template-columns:1fr 1fr;gap:1.25rem}
  section{padding:3.25rem 0}
  .hero .container{padding-top:4.5rem;padding-bottom:4.5rem}
 }
 @media(max-width:560px){
- .gallery,.cards,.cards.four{grid-template-columns:1fr}
+ .cards,.cards.four{grid-template-columns:1fr}
  .stages th{width:auto}
  thead{display:none}
  tr{display:block;padding:.85rem 0;border-bottom:1px solid var(--line)}
