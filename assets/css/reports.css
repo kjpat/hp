@@ -32,6 +32,11 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 
 .prose h2{font-size:1.5rem;margin:3rem 0 1rem}
 .prose>h2:first-child{margin-top:0}
+.prose h3{font-size:1.15rem;color:var(--gold-2);margin:2.25rem 0 .75rem}
+.prose .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1.25rem 2rem;margin:1rem 0 1.5rem}
+.prose dt{font-weight:700;color:#fff}.prose dd{margin:0;color:#E6EAEE}
+.prose .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.5rem;align-items:start}
+.prose .figs figure{margin:0}
 .prose .intro{font-size:1.1rem}
 .prose p,.prose li{color:#E6EAEE}
 .prose ul{padding-left:1.2rem;margin-bottom:1rem}.prose li{margin-bottom:.5rem}
@@ -39,7 +44,7 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .prose table{margin:.5rem 0 1.5rem}
 .prose td{color:#E6EAEE}
 .scroll{overflow-x:auto}
-.prose figure{margin:1.5rem 0}.prose figure img{max-width:480px;width:100%;border-radius:4px}
+.prose figure{margin:1.5rem 0}.prose figure img{max-width:100%;width:auto;max-height:52rem;height:auto;background:#fff;border-radius:4px}
 .prose figcaption{color:var(--muted);font-size:.9rem;margin-top:.6rem}
 .bars th,.bars td{padding-top:.45rem;padding-bottom:.45rem}
 .bars tbody th{font-weight:400;width:12rem}

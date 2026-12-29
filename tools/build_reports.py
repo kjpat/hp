@@ -25,6 +25,8 @@ def load():
         p['slug'] = meta.parent.name
         p['body'] = (meta.parent / 'body.html').read_text('utf-8')
         for name, *_ in p['files']:
+            if p.get('release'):
+                continue
             if not (ROOT / 'files' / p['slug'] / name).is_file():
                 raise SystemExit(f"missing file: files/{p['slug']}/{name}")
         posts.append(p)
@@ -41,7 +43,16 @@ def day(p):
     return p['date'].replace('-', '.')
 
 
+def link(p, up, name):
+    """Files live in files/<slug>/, or in the GitHub release tagged <slug> when meta.json has "release": true."""
+    if p.get('release'):
+        return f"https://github.com/kjpat/hp/releases/download/{p['slug']}/{name}"
+    return f"{up}files/{p['slug']}/{name}"
+
+
 def size(p, name):
+    if p.get('release'):
+        return f"{p['release_bytes'][name] / 1e6:.1f}MB"
     return f"{(ROOT / 'files' / p['slug'] / name).stat().st_size / 1e6:.1f}MB"
 
 
@@ -95,7 +106,7 @@ def page(path, up, title, desc, main, section, image=None, ld=None):
 
 def downloads(p, up):
     return ''.join(
-        f'<li><a href="{up}files/{p["slug"]}/{f}" download="{E(as_)}"><b>{E(label)}</b> '
+        f'<li><a href="{link(p, up, f)}" download="{E(as_)}"><b>{E(label)}</b> '
         f'<span>{f.rsplit(".", 1)[1].upper()}, {size(p, f)}</span></a></li>'
         for f, label, as_ in p['files'])
 
