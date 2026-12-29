@@ -1,4 +1,4 @@
-/* Report pages: board/ and reports/. Loaded after en.css, which holds the shared palette. */
+/* Report pages: board/ (built by tools/build_reports.py). Loaded after en.css, which holds the shared palette. */
 body{word-break:keep-all;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 .cat{color:var(--gold-2);font-size:.95rem;margin-bottom:.4rem}
@@ -8,21 +8,26 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .result{color:var(--muted);margin:.6rem 0 1.25rem;min-height:1.7em}
 .menu{gap:1.4rem}.menu ul{gap:1.4rem}
 
-.board thead th{border-bottom:2px solid var(--gold)}
-.board .no,.board .day,.board .cat,.board .att{white-space:nowrap}
-.board .ttl{width:55%}.board .ttl a{color:#fff;font-weight:600;text-decoration:none}
-.board .ttl a:hover{color:var(--gold-2);text-decoration:underline}
-.board .cat{font-size:1rem}
 
-.post{max-width:860px;padding-top:3.5rem;padding-bottom:4.5rem}
-.post h1{font-size:clamp(1.6rem,4vw,2.2rem)}
-.post .meta{color:var(--muted);margin:.75rem 0 0}
-.post header{border-bottom:2px solid var(--gold);padding-bottom:1.5rem}
-.attach{background:var(--navy-2);padding:1.25rem 1.5rem;margin-bottom:2.5rem}
-.attach h2{font-size:1rem;margin-bottom:.5rem}
-.attach ul{list-style:none}.attach li{padding:.2rem 0}
-.attach span,.dl span{color:var(--muted);font-size:.9rem}
-.near{list-style:none;border-top:1px solid var(--line);margin-bottom:2rem}
+/* Bookshelf: every book draws its strip of shelf to the right edge, .shelf clips it. */
+.shelf{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:3rem 2.5rem;overflow:hidden;padding:0 1.25rem 4px}
+.stand{position:relative;padding:12px 0 14px;margin-bottom:1.6rem}
+.stand::after{content:"";position:absolute;left:-100vw;bottom:0;width:300vw;height:14px;background:linear-gradient(#8a7430,#57481c);box-shadow:0 10px 16px rgba(0,0,0,.4)}
+.stand a{display:block;text-decoration:none;aspect-ratio:4/5;border-radius:2px 5px 5px 2px;overflow:hidden;position:relative;box-shadow:8px 0 16px rgba(0,0,0,.45);transition:transform .2s;transform-origin:bottom}
+.stand a::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,.28) 0 2px,rgba(0,0,0,.28) 7px,transparent 14px)}
+.stand a:hover{transform:translateY(-8px)}
+.stand img,.jacket{width:100%;height:100%;object-fit:cover}
+.jacket{display:flex;flex-direction:column;gap:.8rem;padding:1.75rem 1.5rem;background:var(--navy-2);border-top:6px solid var(--gold);color:#fff;font-size:1.35rem;font-weight:700;line-height:1.45}
+.jacket small{color:var(--gold-2);font-size:.9rem;font-weight:400}
+.book h2{font-size:1.1rem;line-height:1.45;margin-bottom:.3rem}
+.book h2 a{color:#fff;text-decoration:none}.book h2 a:hover{color:var(--gold-2);text-decoration:underline}
+.pick{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.8rem}
+.pick a{display:block;height:100%;border:1px solid #8a7430;border-radius:4px;padding:.5rem .6rem;color:#fff;text-decoration:none;line-height:1.4}
+.pick a:hover{background:rgba(212,175,55,.12)}
+.pick span{display:block;font-size:.85rem;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.stand a{transition:none}}
+
+.near{list-style:none;border-top:1px solid var(--line);margin-top:3rem}
 .near li{display:flex;gap:1.5rem;padding:.8rem 0;border-bottom:1px solid var(--line)}.near span{color:var(--muted)}
 
 .prose h2{font-size:1.5rem;margin:3rem 0 1rem}
@@ -45,11 +50,6 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .dl{list-style:none;display:flex;flex-wrap:wrap;gap:.6rem}
 .dl a{display:block;border:1px solid #8a7430;border-radius:4px;padding:.5rem .9rem;color:#fff;text-decoration:none}
 .dl a:hover{background:rgba(212,175,55,.12)}
-.reps{display:grid;gap:2.5rem}
-.rep{display:grid;grid-template-columns:220px 1fr;gap:2.25rem;align-items:center;border-top:1px solid var(--line);padding-top:2.5rem}
-.rep h2 a{color:#fff;text-decoration:none}.rep h2 a:hover{color:var(--gold-2)}
-.rep p{color:#E6EAEE}.rep .cat{color:var(--gold-2)}
-.rep img,.cover img{border-radius:4px}
 .cover{background:var(--navy-3);padding:4rem 0}
 .cover .container{display:grid;grid-template-columns:1fr 290px;gap:3.5rem;align-items:center}
 .cover h1{font-size:clamp(1.8rem,4.2vw,2.8rem);margin-bottom:1.1rem}
@@ -70,13 +70,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
  .cover .container,.read{grid-template-columns:minmax(0,1fr);gap:2rem}
  .cover{padding:2.75rem 0}.cover img{display:none}
  .toc{position:static}
- .rep{grid-template-columns:130px 1fr;gap:1.25rem;align-items:start}
 }
 @media(max-width:560px){
- .rep{grid-template-columns:1fr}.rep>a img{max-width:160px}
- .board tr{display:flex;flex-wrap:wrap;gap:.1rem .9rem}
- .board .no{display:none}.board .ttl{order:-1;width:100%}
- .board td{font-size:.95rem}
  .prose thead{display:table-header-group}
  .prose tr{display:table-row}
  .prose th,.prose td{display:table-cell;padding:.6rem .9rem .6rem 0;border-bottom:1px solid var(--line);min-width:5.5rem}

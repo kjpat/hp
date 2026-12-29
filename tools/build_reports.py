@@ -3,9 +3,9 @@
 
 Usage: python3 tools/build_reports.py
 
-Two layouts are generated from the same source so that they can be compared:
-  board/    list with a search box, one page per post
-  reports/  one designed page per report
+Generates board/index.html (bookshelf with a search box), board/<slug>/index.html (one
+page per post) and the board entries in sitemap.xml. "stats" and "cards" in
+meta.json are optional, so a short notice needs only a title, summary and body.
 """
 import html, json, re
 from pathlib import Path
@@ -29,8 +29,6 @@ def load():
                 raise SystemExit(f"missing file: files/{p['slug']}/{name}")
         posts.append(p)
     posts.sort(key=lambda p: (p['date'], p['slug']))
-    for n, p in enumerate(posts, 1):
-        p['no'] = n
     return posts[::-1]
 
 
@@ -115,80 +113,80 @@ SEARCH = '''<form class="search" role="search" hidden><label for="q">자료 검�
       <p class="result" aria-live="polite"></p>'''
 
 
+def jacket(p):
+    if p.get('cards'):
+        return f'<img src="../files/{p["slug"]}/card-01.jpg" width="792" height="990" alt="">'
+    return f'<span class="jacket"><small>{E(p["category"])}</small>{E(p["title"])}</span>'
+
+
 def board(posts):
-    rows = ''.join(f'''
-          <tr data-text="{E(text(p).lower())}">
-            <td class="no">{p['no']}</td><td class="cat">{E(p['category'])}</td>
-            <td class="ttl"><a href="{p['slug']}.html">{E(p['title'])}</a></td>
-            <td class="att">{', '.join(dict.fromkeys(f.rsplit('.', 1)[1].upper() for f, *_ in p['files']))} {len(p['files'])}개</td>
-            <td class="day"><time datetime="{p['date']}">{day(p)}</time></td>
-          </tr>''' for p in posts)
-    page('board/index.html', '../', '자료실', '일본 상표·특허 조사 보고서와 소식을 모은 게시판입니다.', f'''    <div class="page-head"><div class="container"><h1>자료실</h1><p>일본 상표·특허 조사 보고서와 소식입니다.</p></div></div>
+    books = ''.join(f'''
+        <li class="book" data-text="{E(text(p).lower())}">
+          <div class="stand"><a href="{p['slug']}/" tabindex="-1" aria-hidden="true">{jacket(p)}</a></div>
+          <h2><a href="{p['slug']}/">{E(p['title'])}</a></h2>
+          <p class="cat">{E(p['category'])}, <time datetime="{p['date']}">{day(p)}</time></p>
+          {f'<ul class="pick" aria-label="파일 받기">{downloads(p, "../")}</ul>' if p['files'] else ''}
+        </li>''' for p in posts)
+    page('board/index.html', '../', '자료실', '일본 상표·특허 조사 보고서와 소식을 모은 게시판입니다.', f'''    <div class="page-head"><div class="container"><h1>자료실</h1><p>일본 상표·특허 조사 보고서와 소식입니다. 표지나 제목을 누르면 웹에서 바로 읽고, 아래 버튼으로 파일을 받으실 수 있습니다.</p></div></div>
     <section><div class="container">
       {SEARCH}
-      <table class="board"><thead><tr><th scope="col">번호</th><th scope="col">분류</th><th scope="col">제목</th><th scope="col">첨부</th><th scope="col">작성일</th></tr></thead>
-        <tbody>{rows}
-        </tbody></table>
+      <ul class="shelf">{books}
+      </ul>
     </div></section>
     <script src="../assets/js/reports.js"></script>''', 'board/index.html')
     for i, p in enumerate(posts):
-        path = f"board/{p['slug']}.html"
         near = [('다음 글', posts[i - 1] if i else None), ('이전 글', posts[i + 1] if i + 1 < len(posts) else None)]
-        near = ''.join(f'<li><span>{k}</span><a href="{q["slug"]}.html">{E(q["title"])}</a></li>' for k, q in near if q)
-        page(path, '../', p['title'], p['summary'], f'''    <article class="post container">
-      <header><p class="cat">{E(p['category'])}</p><h1>{E(p['title'])}</h1>
-        <p class="meta">이두환 일본변리사, <time datetime="{p['date']}">{day(p)}</time></p></header>
-      <div class="attach"><h2>첨부파일</h2><ul>{downloads(p, '../')}</ul></div>
-      <div class="prose"><p class="intro">{E(p['summary'])}</p>
-{p['body'].replace('{FILES}', f"../files/{p['slug']}/")}</div>
-      {f'<ul class="near">{near}</ul>' if near else ''}
-      <p class="btns"><a class="btn" href="./">목록으로</a><a class="btn solid" href="../contact.html">상표 문의하기</a></p>
-    </article>''', 'board/index.html', f"files/{p['slug']}/card-01.jpg", article(p, path))
+        post(p, ''.join(f'<li><span>{k}</span><a href="../{q["slug"]}/">{E(q["title"])}</a></li>' for k, q in near if q))
 
 
-def reports(posts):
-    cards = ''.join(f'''
-        <article class="rep" data-text="{E(text(p).lower())}">
-          <a href="{p['slug']}/"><img src="../files/{p['slug']}/card-01.jpg" width="792" height="990" alt=""></a>
-          <div><p class="cat">{E(p['category'])}, <time datetime="{p['date']}">{day(p)}</time></p>
-            <h2><a href="{p['slug']}/">{E(p['title'])}</a></h2><p>{E(p['summary'])}</p>
-            <ul class="dl">{downloads(p, '../')}</ul></div>
-        </article>''' for p in posts)
-    page('reports/index.html', '../', '자료실', '일본 상표·특허 조사 보고서를 모았습니다.', f'''    <div class="page-head"><div class="container"><h1>자료실</h1><p>일본 상표·특허 조사 보고서입니다. 웹에서 바로 읽거나 파일로 내려받으실 수 있습니다.</p></div></div>
-    <section><div class="container">
-      {SEARCH}
-      <div class="reps">{cards}
-      </div>
-    </div></section>
-    <script src="../assets/js/reports.js"></script>''', 'reports/index.html')
-    for p in posts:
-        path = f"reports/{p['slug']}/index.html"
-        up = '../../'
-        toc = ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', p['body']))
-        stats = ''.join(f'<li><strong>{E(a)}</strong>{E(b)}</li>' for a, b in p['stats'])
-        gallery = ''.join(
-            f'<li><a href="{up}files/{p["slug"]}/card-{n:02}.jpg"><img src="{up}files/{p["slug"]}/card-{n:02}.jpg" width="792" height="990" loading="lazy" alt="카드뉴스 {n}: {E(t)}"></a></li>'
-            for n, t in enumerate(p['cards'], 1))
-        page(path, up, p['title'], p['summary'], f'''    <div class="cover"><div class="container">
+def post(p, near):
+    path = f"board/{p['slug']}/index.html"
+    up = '../../'
+    toc = ''.join(f'<li><a href="#{i}">{t}</a></li>' for i, t in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', p['body']))
+    stats = ''.join(f'<li><strong>{E(a)}</strong>{E(b)}</li>' for a, b in p.get('stats', []))
+    gallery = ''.join(
+        f'<li><a href="{up}files/{p["slug"]}/card-{n:02}.jpg"><img src="{up}files/{p["slug"]}/card-{n:02}.jpg" width="792" height="990" loading="lazy" alt="카드뉴스 {n}: {E(t)}"></a></li>'
+        for n, t in enumerate(p.get('cards', []), 1))
+    cover = f'<img src="{up}files/{p["slug"]}/card-01.jpg" width="792" height="990" alt="">' if gallery else ''
+    stats = f'<div class="creds"><div class="container"><ul>{stats}</ul></div></div>' if stats else ''
+    gallery = f'''<section class="alt"><div class="container"><h2>카드뉴스로 보기</h2><p class="lead">옆으로 넘겨 보세요. 누르면 크게 열립니다.</p>
+      <ul class="cardnews" tabindex="0" aria-label="카드뉴스">{gallery}</ul></div></section>''' if gallery else ''
+    page(path, up, p['title'], p['summary'], f'''    <div class="cover"><div class="container">
       <div><p class="cat">{E(p['category'])}, <time datetime="{p['date']}">{day(p)}</time></p>
-        <h1>{E(p['title'])}</h1><p>{E(p['summary'])}</p><p class="by">이두환 일본변리사</p>
-        <ul class="dl">{downloads(p, up)}</ul></div>
-      <img src="{up}files/{p['slug']}/card-01.jpg" width="792" height="990" alt="">
+    <h1>{E(p['title'])}</h1><p>{E(p['summary'])}</p><p class="by">이두환 일본변리사</p>
+    <ul class="dl">{downloads(p, up)}</ul></div>
+      {cover}
     </div></div>
-    <div class="creds"><div class="container"><ul>{stats}</ul></div></div>
+    {stats}
     <div class="container read">
       <nav class="toc" aria-label="목차"><h2>목차</h2><ol>{toc}</ol></nav>
       <article class="prose">
 {p['body'].replace('{FILES}', f"{up}files/{p['slug']}/")}</article>
     </div>
-    <section class="alt"><div class="container"><h2>카드뉴스로 보기</h2><p class="lead">옆으로 넘겨 보세요. 누르면 크게 열립니다.</p>
-      <ul class="cardnews" tabindex="0" aria-label="카드뉴스">{gallery}</ul></div></section>
+    {gallery}
     <section><div class="container"><h2>일본 상표 출원을 준비하고 계신가요?</h2><p class="lead">지정상품 선정부터 출원까지 한국어로 상담해 드립니다.</p>
-      <p class="btns"><a class="btn solid" href="{up}contact.html">문의하기</a><a class="btn" href="../">자료실 목록</a></p></div></section>''', 'reports/index.html', f"files/{p['slug']}/card-01.jpg", article(p, path.replace('index.html', '')))
+      <p class="btns"><a class="btn solid" href="{up}contact.html">문의하기</a><a class="btn" href="../">목록으로</a></p>
+      {f'<ul class="near">{near}</ul>' if near else ''}</div></section>''', 'board/index.html', f"files/{p['slug']}/card-01.jpg" if cover else None, article(p, path.replace('index.html', '')))
+
+
+def sitemap(posts):
+    path = ROOT / 'sitemap.xml'
+    xml = path.read_bytes().decode('utf-8')
+    xml = re.sub(r'  <url>\s*<loc>' + re.escape(SITE) + r'board/.*?</url>\s*?\n(\r?\n)?', '', xml, flags=re.S)
+    urls = [('', posts[0]['date'])] + [(p['slug'] + '/', p['date']) for p in posts]
+    new = ''.join(f'''  <url>
+    <loc>{SITE}board/{u}</loc>
+    <lastmod>{d}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+''' for u, d in urls)
+    path.write_bytes(xml.replace('</urlset>', new + '</urlset>').encode('utf-8'))
 
 
 if __name__ == '__main__':
     found = load()
     board(found)
-    reports(found)
+    sitemap(found)
     print(f'{len(found)} report(s) built')
