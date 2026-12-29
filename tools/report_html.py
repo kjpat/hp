@@ -57,9 +57,9 @@ def figures(*items):
     return '<div class="figs">\n' + ''.join(items) + '</div>\n'
 
 
-def cards(pdf_pages, slug, year):
+def cards(pdf_pages, slug, year, mark=stamp.card):
     """Stamp card-news page images (in page order) and save them as files/<slug>/card-01.jpg and so on."""
     out = ROOT / 'files' / slug
     out.mkdir(parents=True, exist_ok=True)
     for n, src in enumerate(pdf_pages, 1):
-        stamp.card(Image.open(src), year).save(out / f'card-{n:02}.jpg', quality=84)
+        mark(Image.open(src).convert('RGB').resize((792, 990), Image.LANCZOS), year).save(out / f'card-{n:02}.jpg', quality=84)

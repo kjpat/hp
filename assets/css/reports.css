@@ -33,6 +33,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .prose h2{font-size:1.5rem;margin:3rem 0 1rem}
 .prose>h2:first-child{margin-top:0}
 .prose h3{font-size:1.15rem;color:var(--gold-2);margin:2.25rem 0 .75rem}
+.prose p:lang(ja){word-break:normal;line-break:strict}.prose span:lang(ja){white-space:nowrap}
+.prose h4{font-size:1rem;color:var(--muted);margin:1rem 0 .35rem}
 .prose .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1.25rem 2rem;margin:1rem 0 1.5rem}
 .prose dt{font-weight:700;color:#fff}.prose dd{margin:0;color:#E6EAEE}
 .prose .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.5rem;align-items:start}

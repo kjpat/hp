@@ -51,9 +51,8 @@ def link(p, up, name):
 
 
 def size(p, name):
-    if p.get('release'):
-        return f"{p['release_bytes'][name] / 1e6:.1f}MB"
-    return f"{(ROOT / 'files' / p['slug'] / name).stat().st_size / 1e6:.1f}MB"
+    n = p['release_bytes'][name] if p.get('release') else (ROOT / 'files' / p['slug'] / name).stat().st_size
+    return f'{n / 1e6:.1f}MB' if n >= 1e6 else f'{n / 1e3:.0f}KB'
 
 
 def page(path, up, title, desc, main, section, image=None, ld=None):

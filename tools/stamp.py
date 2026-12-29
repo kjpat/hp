@@ -2,6 +2,7 @@
 
 strip(image, year) adds a thin band under a chart
 card(image, year)   writes into the empty part of a card-news footer bar
+pill(image, year)   same line on a small dark label, for cards with a busy or colourful footer
 """
 from pathlib import Path
 from urllib.request import urlretrieve
@@ -35,4 +36,16 @@ def card(im, year):
     im = im.convert('RGB')
     w, h = im.size
     ImageDraw.Draw(im).text((w * .908, h * .98), TEXT.format(year=year), font=font(round(w * .0195)), fill='#C6CDD4', anchor='rm')
+    return im
+
+
+def pill(im, year, x=.4, y=.968):
+    im = im.convert('RGB')
+    w, h = im.size
+    f = font(round(w * .0195))
+    text = TEXT.format(year=year)
+    half = f.getlength(text) / 2 + w * .016
+    draw = ImageDraw.Draw(im)
+    draw.rounded_rectangle((w * x - half, h * y - w * .02, w * x + half, h * y + w * .02), w * .02, fill='#0F1E2D')
+    draw.text((w * x, h * y), text, font=f, fill='white', anchor='mm')
     return im
