@@ -87,5 +87,19 @@
     <priority>0.8</priority>
   </url>
 
+  <url>
+    <loc>https://www.kjpat.net/board/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <url>
+    <loc>https://www.kjpat.net/board/2026-12-kpop-japan-trademark/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
 </urlset>
 
