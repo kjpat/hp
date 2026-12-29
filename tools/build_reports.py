@@ -172,7 +172,8 @@ def post(p, near):
     <div class="container read">
       <nav class="toc" aria-label="목차"><h2>목차</h2><ol>{toc}</ol></nav>
       <article class="prose">
-{p['body'].replace('{FILES}', f"{up}files/{p['slug']}/")}</article>
+{p['body'].replace('{FILES}', f"{up}files/{p['slug']}/")}<p class="rights">&copy; {p['date'][:4]} 이두환 일본변리사. 출처(KJ특허사무소, <a href="{SITE}">www.kjpat.net</a>)를 밝히고 인용하실 수 있습니다. 전체를 옮겨 싣는 것은 사전 동의가 필요합니다.</p>
+</article>
     </div>
     {gallery}
     <section><div class="container"><h2>일본 상표 출원을 준비하고 계신가요?</h2><p class="lead">지정상품 선정부터 출원까지 한국어로 상담해 드립니다.</p>

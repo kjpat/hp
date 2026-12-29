@@ -41,6 +41,7 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .prose p,.prose li{color:#E6EAEE}
 .prose ul{padding-left:1.2rem;margin-bottom:1rem}.prose li{margin-bottom:.5rem}
 .prose .note{color:var(--muted)}
+.prose .rights{border-top:1px solid var(--line);margin-top:3rem;padding-top:1.25rem;color:var(--muted);font-size:.95rem}
 .prose table{margin:.5rem 0 1.5rem}
 .prose td{color:#E6EAEE}
 .scroll{overflow-x:auto}

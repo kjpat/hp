@@ -1,0 +1,38 @@
+"""Copyright line for report images. Neither function covers any of the picture's content.
+
+strip(image, year) adds a thin band under a chart
+card(image, year)   writes into the empty part of a card-news footer bar
+"""
+from pathlib import Path
+from urllib.request import urlretrieve
+from PIL import Image, ImageDraw, ImageFont
+
+TEXT = '© {year} 이두환 일본변리사 | www.kjpat.net'
+FONT = Path.home() / '.cache/kj/NotoSansKR.ttf'
+FONT_URL = 'https://raw.githubusercontent.com/google/fonts/main/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf'
+
+
+def font(size):
+    if not FONT.is_file():
+        FONT.parent.mkdir(parents=True, exist_ok=True)
+        urlretrieve(FONT_URL, FONT)
+    f = ImageFont.truetype(str(FONT), size)
+    f.set_variation_by_axes([500])
+    return f
+
+
+def strip(im, year):
+    im = im.convert('RGB')
+    size = max(14, round(im.width * .02))
+    band = round(size * 2.2)
+    out = Image.new('RGB', (im.width, im.height + band), 'white')
+    out.paste(im, (0, 0))
+    ImageDraw.Draw(out).text((im.width - size, im.height + band / 2), TEXT.format(year=year), font=font(size), fill='#4A5563', anchor='rm')
+    return out
+
+
+def card(im, year):
+    im = im.convert('RGB')
+    w, h = im.size
+    ImageDraw.Draw(im).text((w * .908, h * .98), TEXT.format(year=year), font=font(round(w * .0195)), fill='#C6CDD4', anchor='rm')
+    return im
