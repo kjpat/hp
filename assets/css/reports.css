@@ -47,6 +47,12 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .prose table{margin:.5rem 0 1.5rem}
 .prose td{color:#E6EAEE}
 .scroll{overflow-x:auto}
+.prose .scroll table{overflow-wrap:break-word}
+.prose td:lang(ja){word-break:normal;line-break:strict}
+.prose .nw{white-space:nowrap}
+.prose details :is(th,td){font-size:.9rem;padding:.55rem .8rem .55rem 0;min-width:0}
+.prose details{margin:1rem 0 1.5rem}.prose summary{cursor:pointer;color:var(--gold-2);font-weight:700;padding:.6rem 0}
+.prose ol{padding-left:1.4rem;margin-bottom:1rem}.prose .duo figure{margin:0}
 .prose figure{margin:1.5rem 0}.prose figure img{max-width:100%;width:auto;max-height:52rem;height:auto;background:#fff;border-radius:4px}
 .prose figcaption{color:var(--muted);font-size:.9rem;margin-top:.6rem}
 .bars th,.bars td{padding-top:.45rem;padding-bottom:.45rem}

@@ -1,132 +1,315 @@
 #!/usr/bin/env python3
-"""Turn a report written as one HTML file into _reports/<slug>/body.html, with nothing left out.
+"""Turn a report written as one HTML file into plain, searchable text in _reports/<slug>/body.html.
 
-Usage: python3 tools/embed_report.py report.html <slug> <year>
+Usage: python3 tools/embed_report.py report.html <slug> <year> [picture ...]
 
-Use this when the report PDF was itself made from HTML. Text, tables and infographics stay as
-searchable text. Every picture is saved as files/<slug>/img/NNN.webp with the copyright line under it.
-The report's own CSS is kept, limited to .rpt and with every class prefixed r-, in files/<slug>/report.css.
-The cover and the table of contents are dropped because the site draws its own.
+The web page is for reading and searching, the PDF is for the design. So the page uses the site's own
+type and colors: headings, paragraphs, lists and simple tables. Charts become short tables or lists.
+Only the pictures whose file names contain one of the [picture] words are kept, each saved as
+files/<slug>/img/NNN.webp with the copyright line under it. The cover and the contents are dropped.
 """
-import re, sys
+import html, re, sys
 from pathlib import Path
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 from PIL import Image
 import stamp
 
 ROOT = Path(__file__).resolve().parent.parent
-RESET = '''.rpt{color:#0f172a;font-size:1.05rem;line-height:1.65}
-.prose .rpt p,.prose .rpt li,.prose .rpt dt,.prose .rpt dd,.prose .rpt td,.prose .rpt h3,.prose .rpt h4,.prose .rpt h5{color:inherit}
-.prose .rpt a{color:inherit}.prose .rpt th,.prose .rpt td{min-width:0}
-'''
-# Rules for the web page only: free heights, then narrow screens.
-WEB = '''.prose .rpt.rpt>*{background:#fff;margin:0;padding:1.25rem 2rem}.prose .rpt.rpt>.r-part{padding-top:2.5rem}.prose .rpt.rpt>:last-child{padding-bottom:2.5rem}
-.prose .rpt h2{margin-top:.75rem}.prose .rpt .scroll{margin:.5rem 0 1rem}.prose .rpt .scroll table{margin:0}
-.prose .rpt .r-half{height:auto;margin-bottom:2rem}.prose .rpt .r-sp a{display:contents}
-.prose .rpt .r-rbs>div,.prose .rpt .r-pgr .r-rbs>div{height:auto;min-height:21mm;padding-top:5mm}.prose .rpt .r-rbs i,.prose .rpt .r-pgr .r-rbs i{padding:0}
-.prose .rpt .r-rbs img,.prose .rpt .r-pgr .r-rbs img{width:auto;height:auto;max-width:100%;max-height:28mm;margin:0 auto}
-.prose .rpt .r-nw{white-space:normal;overflow:visible}.prose .rpt .r-l70{min-width:900px}.prose .rpt .r-xs .r-sp{height:22mm}
-@media(max-width:860px){
-.rpt{margin:0 -.5rem}.prose .rpt.rpt>*{padding-left:1rem;padding-right:1rem}
-.prose .rpt h2{font-size:1.4rem}.prose .rpt h3{font-size:1.15rem}
-.prose .rpt .scroll table{min-width:640px}.prose .rpt .scroll>svg{min-width:600px}.prose .rpt .scroll .r-l70{min-width:900px}
-}
-@media(max-width:640px){
-.rpt{font-size:1rem}
-.prose .rpt :is(.r-ar,.r-two,.r-two2,.r-pg10,.r-ics,.r-wy,.r-vs,.r-qa,.r-end,.r-dgr,.r-q3,.r-fl,.r-tree,.r-cut,.r-stk,.r-rbh,.r-w6){grid-template-columns:minmax(0,1fr)}
-.prose .rpt .r-dn{grid-column:auto;padding-left:0}.prose .rpt .r-t2,.prose .rpt .r-t3{grid-template-rows:auto}.prose .rpt .r-t2>div,.prose .rpt .r-t1{padding:.6rem}
-.prose .rpt .r-pair{gap:.75rem}.prose .rpt .r-rbh small{text-align:left}.prose .rpt .r-rbh{gap:.2rem}
-.prose .rpt dl{grid-template-columns:6.5rem minmax(0,1fr)}.prose .rpt .r-rbl{grid-template-columns:3.5rem minmax(0,1fr)!important}
-.prose .rpt .r-big{font-size:.85rem;padding:1rem .25rem}.prose .rpt .r-big b{font-size:1.35rem}.prose .rpt .r-big>div{padding:0 .3rem}
-.prose .rpt .r-flow{flex-direction:column;margin:1rem 0}.prose .rpt .r-flow div{width:100%}
-.prose .rpt .r-hb{grid-template-columns:minmax(0,6.5rem) minmax(0,1fr) auto;font-size:.95rem}
-.prose .rpt .r-wfl{flex-direction:column;align-items:stretch;gap:1rem}.prose .rpt .r-waf{grid-template-columns:repeat(20,minmax(0,1fr))}.prose .rpt .r-waf i{height:auto;aspect-ratio:1}
-.prose .rpt .r-dbx h5{white-space:normal;flex-wrap:wrap}.prose .rpt .r-seg b{font-size:1.1rem}.prose .rpt .r-seg u{white-space:normal}.prose .rpt .r-seg div{font-size:.8rem;padding:.4rem .2rem}
-.prose .rpt .r-cut span,.prose .rpt .r-cut1 span{font-size:.95rem;padding:.4rem .5rem}.prose .rpt .r-cut1{flex-wrap:wrap}
-.prose .rpt .r-dark>div{grid-template-columns:minmax(0,1fr)}.prose .rpt .r-qa>div,.prose .rpt .r-wy>div{min-height:0}
-}
-'''
+# Sentences that point at colors or shapes the text page does not have.
+FIX = [('막대는 해당 조문이 포함된 통지 중 거절로 종결된 비율입니다.', '비율은 해당 조문이 포함된 통지 중 거절로 종결된 비율입니다.'),
+       ('막대 위의 숫자가 한국의 비중입니다. ', ''), ('큰 숫자가 순위, 작은 숫자가 출원 건수입니다. ', '순위 뒤의 괄호가 출원 건수입니다. '),
+       ('색을 채운 부분이 특허청이 요부로 추출해 인용상표와 비교한 부분입니다.', '특허청이 요부로 추출해 인용상표와 비교한 부분을 정리했습니다.'),
+       ('초록은 원사정 취소, 빨강은 청구 불성립. ', ''), ('오른쪽 숫자는', '등록 건수는'),
+       (' 일본의 막대는 다른 나라와 비교할 수 있도록 줄여 그렸습니다.', ''), ('도표는 2024년 출원이며', '위의 표는 2024년 출원이며'),
+       (' 견본은 J-PlatPat 화면에서 옮긴 것입니다.', ''), ('1건 1면으로 정리했습니다', '1건씩 정리했습니다'),
+       ('견본은 공보와 통지서의 이미지이며 같은 크기의 칸에 놓았습니다.', '견본은 공보와 통지서의 이미지입니다. 생김새가 판단에 영향을 준 사례에만 실었고, 나머지는 본문 PDF에 있습니다.'),
+       ('사례 견본이미지: 최종 거절', '최종 거절'), (' / 오른쪽: 함께 인용된', ', 함께 인용된'),
+       ('1,249건 24.7% 거절이유통지. 100건 중 약 25건꼴 3,807건 75.3% 통지 미확인', '거절이유통지 <strong>1,249건</strong>(24.7%), 통지 미확인 <strong>3,807건</strong>(75.3%)')]
+COLOR = {'#0E7C7B': 0, '#E11D48': 1}
 
 
-def selectors(sel):
-    out = []
-    for s in re.split(r',(?![^(]*\))', sel):
-        s = re.sub(r'\.(?=[A-Za-z_])', '.r-', s.strip())
-        s = re.sub(r'(?<![\w.#-])section(?![\w-])', '.r-part', s)
-        if s in ('body', 'html'):
-            out.append('.rpt')
-        elif s == '*':
-            out.append('.rpt *')
+def esc(s):
+    return html.escape(s, quote=False)
+
+
+def txt(e):
+    return re.sub(r'\s+', ' ', e.get_text(' ', strip=True) if hasattr(e, 'get_text') else str(e)).strip()
+
+
+def inline(e):
+    """Inner text with bold and line breaks kept."""
+    out = ''
+    for c in e.children:
+        if isinstance(c, NavigableString):
+            out += esc(re.sub(r'\s+', ' ', str(c)))
+        elif c.name == 'br':
+            out += '<br>'
+        elif c.name in ('svg', 'img', 'i') and not txt(c):
+            continue
+        elif c.name in ('b', 'strong'):
+            out += f'<strong>{inline(c)}</strong>'
+        elif c.name in ('small', 'div', 'p'):
+            out += ('<br>' if out and not out.endswith('<br>') else '') + inline(c)
         else:
-            out.append('.prose .rpt ' + re.sub(r'^body\s*', '', s))
-    return ','.join(out)
+            out += inline(c)
+    return out.strip()
 
 
-def scope(css):
-    css = re.sub(r'/\*.*?\*/|@font-face\{.*?\}|@page[^{]*\{.*?\}', '', css, flags=re.S)
-    if '@' in css:
-        raise SystemExit('unexpected at-rule in the report CSS: ' + css[css.index('@'):][:80])
-    rules = []
-    for sel, decl in re.findall(r'([^{}]+)\{([^{}]*)\}', css):
-        decl = re.sub(r'(^|;)\s*(page|break-[a-z]+)\s*:[^;]*', r'\1', decl).strip('; ')
-        if sel.strip() == 'body':
-            decl = re.sub(r'(^|;)\s*(font|margin)\s*:[^;]*', r'\1', decl).strip('; ')
-        if decl:
-            rules.append(f'{selectors(sel)}{{{decl}}}')
-    return '\n'.join(rules)
+def table(head, rows, cls=''):
+    h = ''.join(f'<th scope="col">{x}</th>' for x in head)
+    r = '\n'.join('<tr>' + ''.join(f'<th scope="row">{x}</th>' if i == 0 else f'<td>{x}</td>' for i, x in enumerate(row)) + '</tr>' for row in rows)
+    top = f'<thead><tr>{h}</tr></thead>' if any(head) else ''
+    return f'<div class="scroll"><table{cls}>{top}<tbody>\n{r}\n</tbody></table></div>'
 
 
-def picture(src, out, year):
-    im = Image.open(src).convert('RGBA')
-    w, h = max(im.width, 340), im.height
-    base = Image.new('RGB', (w, h + 12), 'white')
-    base.paste(im, ((w - im.width) // 2, 6), im)
-    im = stamp.strip(base, year, .8)
-    im.save(out, quality=86, method=6)
-    return im.size
+def bare(s):
+    return re.sub(r'^<strong>(.*)</strong>$', r'\1', s) if s.count('<strong>') == 1 else s
 
 
-def main(report, slug, year):
+class Writer:
+    def __init__(self, report, files, year, keep):
+        self.report, self.files, self.year, self.keep, self.n = report, files, year, keep, 0
+
+    def picture(self, im):
+        src = im['src']
+        if not any(k in src for k in self.keep):
+            return ''
+        self.n += 1
+        pic = Image.open(self.report.parent / src).convert('RGBA')
+        w = max(pic.width, 340)
+        base = Image.new('RGB', (w, pic.height + 12), 'white')
+        base.paste(pic, ((w - pic.width) // 2, 6), pic)
+        base = stamp.strip(base, self.year, .8)
+        name = f'{self.n:03}.webp'
+        base.save(self.files / 'img' / name, quality=86, method=6)
+        return f'<a href="{{FILES}}img/{name}"><img src="{{FILES}}img/{name}" width="{base.width}" height="{base.height}" loading="lazy" alt="{{alt}}"></a>'
+
+    def walk(self, e):
+        out = []
+        kids = [c for c in e.children if not (isinstance(c, NavigableString) and not c.strip())]
+        i = 0
+        while i < len(kids):
+            c = kids[i]
+            i += 1
+            if isinstance(c, NavigableString):
+                out.append(f'<p>{esc(str(c).strip())}</p>')
+                continue
+            cls = (c.get('class') or [''])[0]
+            nxt = kids[i] if i < len(kids) and not isinstance(kids[i], NavigableString) else None
+            if cls == 'stk':
+                key = nxt if nxt is not None and 'key' in nxt.get('class', []) else None
+                out.append(self.stacked(c, key))
+                i += key is not None
+            elif cls == 'key':
+                continue
+            elif cls == 'two' and len(c.select('table')) == 2 and not c.find('div', class_='bt'):
+                a, b = c('table')
+                for tr in b.tbody('tr'):
+                    a.tbody.append(tr)
+                out.append(self.tab(a))
+            else:
+                out.append(self.block(c, cls))
+        return '\n'.join(x for x in out if x)
+
+    def stacked(self, c, key):
+        labels = {}
+        for k in key('i'):
+            labels[k['style'].split('#')[1][:6].upper()] = str(k.next_sibling).strip()
+        rows = []
+        for s in c.find_all('span', recursive=False):
+            seg = s.find_next_sibling('div')('i')
+            total = int(re.search(r'(\d+)건$', txt(s))[1]) if re.search(r'(\d+)건$', txt(s)) else 0
+            known = sum(int(txt(x) or 0) for x in seg)
+            rows.append([esc(txt(s))] + [next((f"{txt(x) or total - known}건" for x in seg if col in x['style'].upper()), '0건') for col in labels])
+        return table(['구분', *labels.values()], rows)
+
+    def tab(self, t):
+        cls = t.get('class') or ['']
+        rows = [[*tr.find_all(['th', 'td'], recursive=False)] for tr in t('tr')]
+        head, body = ([inline(x) for x in rows[0]], rows[1:]) if t.find('thead') or rows[0][0].name == 'th' else ([''], rows)
+        head = [re.sub('<br>', ' ', h) for h in head]
+        if 'mx' in cls:
+            data = [[bare(inline(r[0])), ', '.join(head[j] for j in range(1, len(r) - 1) if r[j].find('i')), inline(r[-1])] for r in body]
+            return table(['상표', '의견서에서 주장한 내용', '결과'], data)
+        if 'ck' in cls:
+            return '<ol>' + ''.join(f"<li>{' '.join(filter(None, (inline(x) for x in r)))}</li>" for r in body) + '</ol>'
+        if 'yr' in cls:
+            data = list(zip(head[1:], *[[inline(x) for x in r[1:]] for r in body]))
+            return table(['연도', *(txt(r[0]) for r in body)], data)
+        if 'rk' in cls:
+            data = [[esc(txt(r[0]))] + [f'{txt(x.b)}위<br>({txt(x.small)})' for x in r[1:]] for r in body]
+            return table(head, data)
+        data = [[bare(inline(x)) if j == 0 else inline(x) for j, x in enumerate(r)] for r in body]
+        drop = [j for j in range(len(body[0])) if all(x[j] in ('', '→', '=') for x in data)]
+        data = [[x for j, x in enumerate(r) if j not in drop] for r in data]
+        head = [x for j, x in enumerate(head) if j not in drop]
+        out = table(head, data)
+        if len(data) > 30:
+            return f'<details><summary>표 펼치기 ({len(data)}건)</summary>{out}</details>'
+        return out
+
+    def case(self, c):
+        sides = c.select_one('.pair').find_all('div', recursive=False)
+        rows, figs = [], ''
+        for s in sides:
+            label = txt(s.h4) if s.h4 else ''
+            name = txt(s.b) if s.b else txt(s)
+            small = s.find('small')
+            rows.append([label, f'<strong>{esc(name)}</strong>' + (f'<br>{inline(small)}' if small else '')])
+            if s.img and (p := self.picture(s.img)):
+                figs += f'<figure>{p.replace("{alt}", html.escape(name) + " 상표 견본")}<figcaption>{label}</figcaption></figure>'
+        dl = c.find('dl', recursive=False)
+        for dt in dl('dt') if dl else []:
+            rows.append([esc(txt(dt)), inline(dt.find_next_sibling('dd'))])
+        rest = [x for x in c.find_all(True, recursive=False) if x.name != 'dl' and 'pair' not in x.get('class', [])]
+        return (f'<div class="duo">{figs}</div>' if figs else '') + table(['', ''], rows) + '\n' + '\n'.join(self.block(x, (x.get('class') or [''])[0]) for x in rest)
+
+    def block(self, c, cls):
+        n = c.name
+        kids = c.find_all(True, recursive=False)
+        if n in ('br', 'col', 'colgroup', 'svg', 'img') and cls != 'share':
+            if n == 'svg' and '일본 중국 한국 그 밖' in txt(c):
+                return table(['연도', '한국의 비중'], re.findall(r'(\d{4}\*?) ([\d.]+%)', txt(c)))
+            return ''
+        if cls == 'pill':
+            return ''
+        if n in ('h3', 'h4', 'h5'):
+            return f"<{'h3' if n == 'h3' else 'h4'}>{esc(txt(c))}</{'h3' if n == 'h3' else 'h4'}>"
+        if n == 'b':
+            return f'<h4>{esc(txt(c))}</h4>'
+        if n in ('p', 'small'):
+            return f'<p{" class=note" if cls == "n" or n == "small" else ""}>{inline(c)}</p>'
+        if n in ('ul', 'ol'):
+            return f'<{n}>' + '\n'.join(f'<li>{inline(x)}</li>' for x in kids) + f'</{n}>'
+        if n == 'dl':
+            return table(['', ''], [[esc(txt(d)), inline(d.find_next_sibling('dd'))] for d in c('dt')])
+        if n == 'table':
+            return self.tab(c)
+        if cls in ('lead', 'warn'):
+            return f'<p class="intro">{inline(c)}</p>'
+        if cls == 'bt':
+            return f'<h4>{esc(txt(c))}</h4>'
+        if cls == 'ct':
+            return ''
+        if cls == 'big':
+            return '<ul>' + ''.join(f'<li><strong>{esc(txt(d.b))}</strong> {esc(" ".join(txt(x) for x in d.contents if x is not d.b and txt(x)))}</li>' for d in kids) + '</ul>'
+        if cls == 'flow':
+            return '<p>' + ' → '.join(f"{esc(' '.join(txt(x) for x in d.contents if x is not d.b and txt(x)))} <strong>{esc(txt(d.b))}</strong>" for d in kids if d.name == 'div') + '</p>'
+        if cls == 'dark':
+            return f'<p>{esc(txt(c.p))}: ' + ', '.join(f"{esc(txt(d).replace(txt(d.b), '', 1).strip())} <strong>{esc(txt(d.b))}</strong>" for d in c.div.find_all('div', recursive=False)) + '</p>'
+        if cls == 'hb':
+            rows = []
+            for s in c.find_all('span', recursive=False):
+                em = s.find_next_sibling('em')
+                sm = em.small.extract() if em.small else None
+                rows.append([esc(txt(s)), esc(txt(em))] + ([esc(txt(sm))] if sm else []))
+            return table([''] * len(rows[0]), rows)
+        if cls == 'qa':
+            return table(['질문', '건수', '비율', '기간'], [[esc(txt(d.h5)), esc(f"{txt(d.b)} {txt(d.span)}"), esc(txt(d.svg)), esc(txt(d.small))] for d in kids])
+        if cls == 'mac':
+            out = ''
+            for d in c.select('.dbx'):
+                h = d.h5
+                h.i and h.i.extract()
+                out += '<h4>' + re.sub(r' (\d{4}~\d{4}년)$', r' (\1)', esc(txt(h))) + '</h4><ul>'
+                for x in d.select('.dll>div,.seg>div'):
+                    u = txt(x.u)
+                    out += f"<li>{esc(' '.join(txt(y) for y in x.contents if y is not x.b and y is not x.u and txt(y)))} <strong>{esc(txt(x.b))}</strong> ({esc(u)})</li>"
+                w = d.select_one('.wfr')
+                if w:
+                    out += f"<li>{esc(txt(w))}</li>"
+                out += '</ul>' + ''.join(f'<p>{inline(p)}</p>' for p in d.find_all('p'))
+            ends = [f"<li><strong>{esc(txt(d.div.b))}</strong> {esc('. '.join(txt(x) for x in d.div.contents if x is not d.div.b and txt(x)))} ({esc(txt(d.svg))})</li>" for d in c.select('.end>div')]
+            return out + '<ul>' + ''.join(ends) + '</ul>'
+        if cls == 'ics':
+            out = ''
+            for d in kids:
+                s = d.find_all('small', recursive=False)
+                out += f"<h4>{esc(txt(d.h5))}: {esc(txt(s[0]))} ({esc(txt(d.u))})</h4>"
+                pct = txt(d.select_one('.gg em')) if d.select_one('.gg em') else ''
+                out += f"<p>{' '.join(filter(None, ['거절 비율 ' + pct + '.' if '%' in pct else esc(pct), *(inline(x) for x in s[1:])]))}</p>"
+                out += ''.join(f'<p>{inline(p)}</p>' for p in d.find_all('p', recursive=False))
+            return out
+        if cls == 'q3':
+            return table(['질문', '조문', '방향', '근거'], [[esc(txt(d.b)), esc(txt(d.p)), esc(txt(d.em)), esc(txt(d.small))] for d in kids])
+        if cls == 'fl':
+            rows = []
+            for q in c.select('.fq'):
+                q.i.extract()
+                a = q.find_next_sibling('div', class_='fa')
+                b = txt(a.b.extract())
+                rows.append([f'{len(rows) + 1}. {esc(txt(q))}', esc(txt(a)), b])
+            return table(['차례로 확인할 질문', '예라면', '등록 / 종결'], rows)
+        if cls == 'tree':
+            f = lambda d: f"{esc(txt(d).replace(txt(d.b), '', 1).strip())} <strong>{esc(txt(d.b))}</strong>"
+            sub = ', '.join(f(d) for d in c.select('.t3 .tt>div'))
+            t2 = c.select('.t2>div')
+            return f"<p>{f(c.select_one('.t1'))}</p><ul>" + ''.join(f'<li>{f(d)}' + (f' ({sub})' if k == 1 else '') + '</li>' for k, d in enumerate(t2)) + '</ul>'
+        if cls == 'tl':
+            return table(['출원상표', '인용상표', '결과'], [[esc(txt(d.b)), esc(txt(d.small)), '심사 단계 등록' if 'o' in d['class'] else '배척'] for d in kids])
+        if cls == 'cut':
+            return table(['출원상표', '비교한 요부', '특허청의 판단'], [[esc(' '.join(txt(s) for s in d('span'))), esc(txt(d.select_one('.on'))), inline(d.find_next_sibling('p'))] for d in kids if d.name == 'div'])
+        if cls == 'cut1':
+            on = c.select_one('.on')
+            return f"<p>표장 {esc(txt(c))}" + (f', 요부로 본 부분 <strong>{esc(txt(on))}</strong>' if on else ', 전체를 일체로 관찰') + '</p>'
+        if cls in ('wy', 'tr5'):
+            out = []
+            for d in kids:
+                w = d.div or d
+                out.append(f"<li><strong>{esc(txt(d.h5))}</strong><br>{'<br>'.join(inline(x) for x in w.find_all(['p', 'small'], recursive=True))}</li>")
+            return '<ol>' + ''.join(out) + '</ol>'
+        if cls == 'rb':
+            h = c.select_one('.rbh')
+            q = c.select_one('.rbq')
+            ko = q.span.extract()
+            jp = txt(q)
+            return (f"<h4>{esc(txt(h.b))} ({esc(txt(h.i))})</h4><p class=note>{esc(txt(h.small))}</p><p><strong>{esc(txt(c.select_one('.rbk')))}</strong></p>"
+                    + self.block(c.dl, '') + f'<p lang="ja">{esc(jp)}</p><p>{inline(ko)}</p>')
+        if cls in ('cp', 'half'):
+            if cls == 'half':
+                h = c.h5.extract()
+                c.select_one('.pair').extract()
+                sm = h.small.extract() if h.small else None
+                return f"<h4>{esc(txt(h))}{' (' + esc(txt(sm)) + ')' if sm else ''}</h4>" + ''.join(
+                    f"<p><strong>{esc(txt(d.b))}</strong><br>{'<br>'.join(inline(p) for p in d('p'))}</p>" if d.name == 'div' else self.block(d, (d.get('class') or [''])[0])
+                    for x in c.find_all(True, recursive=False) for d in (x.find_all('div', recursive=False) if 'ar' in x.get('class', []) else [x]))
+            return self.case(c)
+        if n in ('div', 'section', 'span'):
+            return self.walk(c)
+        raise SystemExit(f'no rule for <{n} class="{cls}">: {txt(c)[:60]}')
+
+
+def main(report, slug, year, *keep):
     report = Path(report)
     doc = BeautifulSoup(report.read_text('utf-8'), 'html.parser')
     files = ROOT / 'files' / slug
     (files / 'img').mkdir(parents=True, exist_ok=True)
-    css = scope('\n'.join(s.string for s in doc('style')))
-    (files / 'report.css').write_text(RESET + css + '\n' + WEB, 'utf-8')
+    for old in (files / 'img').glob('*.webp'):
+        old.unlink()
+    w = Writer(report, files, year, keep)
     for t in doc.select('style,script'):
         t.decompose()
-    for s in doc.select('section'):
-        if 'cover' in s.get('class', []) or s.select_one('.toc'):
-            s.decompose()
-    done = {}
-    for im in doc('img'):
-        src = im['src']
-        if src not in done:
-            name = f'{len(done) + 1:03}.webp'
-            done[src] = (name, *picture(report.parent / src, files / 'img' / name, year))
-        name, w, h = done[src]
-        link = f'{{FILES}}img/{name}'
-        alt = im.get('alt') or Path(src).stem + ' 상표 견본'
-        im.attrs = {'src': link, 'width': w, 'height': h, 'loading': 'lazy', 'alt': alt}
-        im.wrap(doc.new_tag('a', href=link))
-    wide = [v for v in doc('svg') if float((v.get('viewbox') or v.get('viewBox') or '0 0 0 0').split()[2]) > 400]
-    for t in doc('table') + wide:
-        t.wrap(doc.new_tag('div', attrs={'class': 'scroll'}))
-    for t in doc.body.find_all(True):
-        if t.get('class'):
-            t['class'] = [c if c == 'scroll' else 'r-' + c for c in t['class'] if c]
-    for n, s in enumerate(doc('section')):
-        s.name = 'div'
-        s['class'] = [*s.get('class', []), 'r-part']
-        h2 = s.find('h2')
-        h2['id'] = s.attrs.pop('id', None) or f'p{n}'
-        h2.string = h2.get_text(' ', strip=True)
-        h2.attrs = {'id': h2['id']}
-    body = ''.join(map(str, doc.body.contents)).strip()
-    out = ROOT / '_reports' / slug
-    out.mkdir(parents=True, exist_ok=True)
-    (out / 'body.html').write_text(f'<link rel="stylesheet" href="{{FILES}}report.css">\n<div class="rpt">\n{body}\n</div>\n', 'utf-8')
-    print(f'{len(done)} pictures, {len(body):,} characters')
+    out = []
+    for c in doc.body.find_all(True, recursive=False):
+        if c.name == 'section':
+            if 'cover' in c.get('class', []) or c.select_one('.toc'):
+                continue
+            h2 = c.find('h2').extract()
+            out.append(f'<h2 id="{c.get("id") or f"p{len(out)}"}">{esc(txt(h2))}</h2>')
+        out.append(w.block(c, (c.get('class') or [''])[0]))
+    body = '\n'.join(x for x in out if x)
+    body = re.sub(r'<h3>[^<]*\(계속\)</h3>\n?', '', body)
+    # Dates, application numbers and year ranges stay on one line inside tables.
+    body = re.sub(r'(<t[dh][^>]*>)(.*?)(</t[dh]>)', lambda m: m[1] + re.sub(r'(?<![\d-])((?:(?:통지|의견서|거절) )?\d{2}-\d{2}-\d{2}|\d{4}-\d{6}|(?:\d{4}|\d{2})-\d{2}-\d{2}|\d{2}-\d{6}|\d{4}~\d{4}년)(?!\d)', r'<span class="nw">\1</span>', m[2]) + m[3], body, flags=re.S)
+    # Japanese cells may break between any characters; Korean ones only between words.
+    body = re.sub(r'<td>(?=[^가-힣]*?[ぁ-ヶ])([^가-힣]*?)</td>', r'<td lang="ja">\1</td>', body)
+    body = body.replace('등록례· 심결례', '등록례·심결례')
+    for a, b in FIX:
+        body = body.replace(a, b)
+    body = re.sub(r'<p class=note>© [^<]*</p>\s*$', '', body.replace('<p class=note>', '<p class="note">').strip().replace('<p class="note">©', '<p class=note>©'))
+    (ROOT / '_reports' / slug).mkdir(parents=True, exist_ok=True)
+    (ROOT / '_reports' / slug / 'body.html').write_text(body.strip() + '\n', 'utf-8')
+    print(f'{w.n} pictures, {len(body):,} characters')
 
 
 if __name__ == '__main__':

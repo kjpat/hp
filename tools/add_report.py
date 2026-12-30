@@ -6,7 +6,8 @@ Usage: python3 tools/add_report.py job.json
 job.json: {"slug", "date", "title", "category", "summary", "stats": [[number, label], ...], "download_name",
            "report", "summary_pdf", "summary_pptx", "cards"  (paths; cards has at most 20 pages),
            "card_titles": [one per page], "card_mark": "none" | "card" | "pill",
-           "html": path of the report's own HTML, or leave out when body.html was written by hand}
+           "html": path of the report's own HTML, or leave out when body.html was written by hand,
+           "pictures": [words in the file names of the few pictures to keep on the web page]}
 """
 import json, shutil, subprocess, sys, tempfile
 from pathlib import Path
@@ -45,7 +46,7 @@ meta['files'] = [['report.pdf', '본문', f'{name}_본문.pdf'], ['summary.pdf',
 meta['cards'] = job['card_titles']
 (out / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2) + '\n', 'utf-8')
 if job.get('html'):
-    embed_report.main(job['html'], slug, year)
+    embed_report.main(job['html'], slug, year, *job.get('pictures', []))
 posts = build_reports.load()
 build_reports.board(posts)
 build_reports.sitemap(posts)
