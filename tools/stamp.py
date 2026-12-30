@@ -23,9 +23,9 @@ def font(size):
     return f
 
 
-def strip(im, year):
+def strip(im, year, scale=1):
     im = im.convert('RGB')
-    size = max(14, round(im.width * .02))
+    size = round(max(14, im.width * .02) * scale)
     band = round(size * 2.2)
     out = Image.new('RGB', (im.width, im.height + band), 'white')
     out.paste(im, (0, 0))
