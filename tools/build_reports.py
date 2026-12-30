@@ -39,8 +39,13 @@ def text(p):
     return re.sub(r'\s+', ' ', ' '.join([p['title'], p['category'], p['summary'], plain]))
 
 
+def month(p):
+    """Pages show only the year and month; the full date in meta.json is used for sorting."""
+    return p['date'][:7]
+
+
 def day(p):
-    return p['date'].replace('-', '.')
+    return month(p).replace('-', '.')
 
 
 def link(p, up, name):
@@ -112,7 +117,7 @@ def downloads(p, up):
 
 def article(p, path):
     return {'@context': 'https://schema.org', '@type': 'Article', 'headline': p['title'],
-            'description': p['summary'], 'datePublished': p['date'], 'inLanguage': 'ko',
+            'description': p['summary'], 'datePublished': month(p), 'inLanguage': 'ko',
             'mainEntityOfPage': SITE + path,
             'author': {'@type': 'Person', 'name': '이두환', 'jobTitle': '일본 변리사'},
             'publisher': {'@type': 'Organization', 'name': 'KJ특허사무소', 'url': SITE}}
@@ -134,7 +139,7 @@ def board(posts):
         <li class="book" data-text="{E(text(p).lower())}">
           <div class="stand"><a href="{p['slug']}/" tabindex="-1" aria-hidden="true">{jacket(p)}</a></div>
           <h2><a href="{p['slug']}/">{E(p['title'])}</a></h2>
-          <p class="cat">{E(p['category'])}, <time datetime="{p['date']}">{day(p)}</time></p>
+          <p class="cat">{E(p['category'])}, <time datetime="{month(p)}">{day(p)}</time></p>
           {f'<ul class="pick" aria-label="파일 받기">{downloads(p, "../")}</ul>' if p['files'] else ''}
         </li>''' for p in posts)
     page('board/index.html', '../', '자료실', '일본 상표·특허 조사 보고서와 소식을 모은 게시판입니다.', f'''    <div class="page-head"><div class="container"><h1>자료실</h1><p>일본 상표·특허 조사 보고서와 소식입니다. 표지나 제목을 누르면 웹에서 바로 읽고, 아래 버튼으로 파일을 받으실 수 있습니다.</p></div></div>
@@ -162,7 +167,7 @@ def post(p, near):
     gallery = f'''<section class="alt"><div class="container"><h2>카드뉴스로 보기</h2><p class="lead">옆으로 넘겨 보세요. 누르면 크게 열립니다.</p>
       <ul class="cardnews" tabindex="0" aria-label="카드뉴스">{gallery}</ul></div></section>''' if gallery else ''
     page(path, up, p['title'], p['summary'], f'''    <div class="cover"><div class="container">
-      <div><p class="cat">{E(p['category'])}, <time datetime="{p['date']}">{day(p)}</time></p>
+      <div><p class="cat">{E(p['category'])}, <time datetime="{month(p)}">{day(p)}</time></p>
     <h1>{E(p['title'])}</h1><p>{E(p['summary'])}</p><p class="by">이두환 일본변리사</p>
     <ul class="dl">{downloads(p, up)}</ul></div>
       {cover}
@@ -184,7 +189,7 @@ def sitemap(posts):
     path = ROOT / 'sitemap.xml'
     xml = path.read_bytes().decode('utf-8')
     xml = re.sub(r'  <url>\s*<loc>' + re.escape(SITE) + r'board/.*?</url>\s*?\n(\r?\n)?', '', xml, flags=re.S)
-    urls = [('', posts[0]['date'])] + [(p['slug'] + '/', p['date']) for p in posts]
+    urls = [('', month(posts[0]))] + [(p['slug'] + '/', month(p)) for p in posts]
     new = ''.join(f'''  <url>
     <loc>{SITE}board/{u}</loc>
     <lastmod>{d}</lastmod>
