@@ -7,7 +7,7 @@ Generates board/index.html (bookshelf with a search box), board/<slug>/index.htm
 page per post) and the board entries in sitemap.xml. "stats" and "cards" in
 meta.json are optional, so a short notice needs only a title, summary and body.
 """
-import html, json, re, zipfile
+import html, json, re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -16,17 +16,6 @@ E = html.escape
 NAV = [('index.html', '홈'), ('about.html', '변리사 소개'), ('services.html', '업무영역'),
        ('advantages.html', '일본출원 장점'), ('pricing.html', '서비스 비용'), (None, '자료실'),
        ('contact.html', '문의하기')]
-
-
-def bundle(p):
-    """files/<slug>/all.zip holds every download of the post. Fixed dates keep it identical when nothing changed."""
-    folder = ROOT / 'files' / p['slug']
-    with zipfile.ZipFile(folder / 'all.zip', 'w', zipfile.ZIP_DEFLATED) as z:
-        for name, _, as_ in p['files']:
-            info = zipfile.ZipInfo(as_, (*map(int, p['date'].split('-')), 0, 0, 0))
-            info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
-            z.writestr(info, (folder / name).read_bytes())
-    p['files'].append(['all.zip', '전체', re.sub(r'(_본문)?\.\w+$', '_전체.zip', p['files'][0][2])])
 
 
 def load():
@@ -40,8 +29,6 @@ def load():
                 continue
             if not (ROOT / 'files' / p['slug'] / name).is_file():
                 raise SystemExit(f"missing file: files/{p['slug']}/{name}")
-        if len(p['files']) > 1 and not p.get('release'):
-            bundle(p)
         posts.append(p)
     posts.sort(key=lambda p: (p['date'], p['slug']))
     return posts[::-1]

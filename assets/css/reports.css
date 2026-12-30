@@ -23,7 +23,6 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .book h2 a{color:#fff;text-decoration:none}.book h2 a:hover{color:var(--gold-2);text-decoration:underline}
 .pick{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.8rem}
 .pick a{display:block;height:100%;border:1px solid #8a7430;border-radius:4px;padding:.5rem .6rem;color:#fff;text-decoration:none;line-height:1.4}
-.pick li:last-child:nth-child(odd){grid-column:1/-1}
 .pick a:hover{background:rgba(212,175,55,.12)}
 .pick span{display:block;font-size:.85rem;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.stand a{transition:none}}
