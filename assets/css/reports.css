@@ -50,6 +50,11 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .scroll{overflow-x:auto}
 .prose .scroll table{overflow-wrap:break-word}
 .prose td:lang(ja){word-break:normal;line-break:strict}
+.meter.g,.stack .g,.legend .g{background:#5DBFB3}.meter.r,.stack .r,.legend .r{background:#E8877E}.stack .b,.legend .b{background:#8FB2EC}.stack .n,.legend .n{background:#A9B4BF}
+.prose .stacks{list-style:none;padding:0;margin:1rem 0 1.5rem}.prose .stacks li{margin-bottom:1.1rem}.stacks span{color:var(--muted);margin-left:.4rem}
+.stack{display:flex;gap:2px;height:1.7rem;margin-top:.4rem;border-radius:3px;overflow:hidden}.stack i{display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:.9rem;color:#0A1520;min-width:3px}
+.chart{margin:1rem 0}.chart svg{display:block;width:100%;min-width:34rem;height:auto}.chart text:not([fill]){fill:#C6CDD4}
+.prose .legend{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;color:var(--muted);font-size:.9rem}.legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;margin-right:.4rem}
 .prose .nw{white-space:nowrap}
 .prose details :is(th,td){font-size:.9rem;padding:.55rem .8rem .55rem 0;min-width:0}
 .prose details{margin:1rem 0 1.5rem}.prose summary{cursor:pointer;color:var(--gold-2);font-weight:700;padding:.6rem 0}

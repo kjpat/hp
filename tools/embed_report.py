@@ -4,7 +4,8 @@
 Usage: python3 tools/embed_report.py report.html <slug> <year> [picture ...]
 
 The web page is for reading and searching, the PDF is for the design. So the page uses the site's own
-type and colors: headings, paragraphs, lists and simple tables. Charts become short tables or lists.
+type and colors: headings, paragraphs, lists and simple tables. Bars and lines are redrawn in the site's
+own colors (.bars, .stack, .chart); donuts and flow charts become short tables or lists.
 Only the pictures whose file names contain one of the [picture] words are kept, each saved as
 files/<slug>/img/NNN.webp with the copyright line under it. The cover and the contents are dropped.
 """
@@ -19,13 +20,16 @@ ROOT = Path(__file__).resolve().parent.parent
 FIX = [('막대는 해당 조문이 포함된 통지 중 거절로 종결된 비율입니다.', '비율은 해당 조문이 포함된 통지 중 거절로 종결된 비율입니다.'),
        ('막대 위의 숫자가 한국의 비중입니다. ', ''), ('큰 숫자가 순위, 작은 숫자가 출원 건수입니다. ', '순위 뒤의 괄호가 출원 건수입니다. '),
        ('색을 채운 부분이 특허청이 요부로 추출해 인용상표와 비교한 부분입니다.', '특허청이 요부로 추출해 인용상표와 비교한 부분을 정리했습니다.'),
-       ('초록은 원사정 취소, 빨강은 청구 불성립. ', ''), ('오른쪽 숫자는', '등록 건수는'),
+       ('오른쪽 숫자는', '등록 건수는'),
        (' 일본의 막대는 다른 나라와 비교할 수 있도록 줄여 그렸습니다.', ''), ('도표는 2024년 출원이며', '위의 표는 2024년 출원이며'),
        (' 견본은 J-PlatPat 화면에서 옮긴 것입니다.', ''), ('1건 1면으로 정리했습니다', '1건씩 정리했습니다'),
        ('견본은 공보와 통지서의 이미지이며 같은 크기의 칸에 놓았습니다.', '견본은 공보와 통지서의 이미지입니다. 생김새가 판단에 영향을 준 사례에만 실었고, 나머지는 본문 PDF에 있습니다.'),
        ('사례 견본이미지: 최종 거절', '최종 거절'), (' / 오른쪽: 함께 인용된', ', 함께 인용된'),
        ('1,249건 24.7% 거절이유통지. 100건 중 약 25건꼴 3,807건 75.3% 통지 미확인', '거절이유통지 <strong>1,249건</strong>(24.7%), 통지 미확인 <strong>3,807건</strong>(75.3%)')]
-COLOR = {'#0E7C7B': 0, '#E11D48': 1}
+# Report colors on paper -> the same meaning on the dark page: good, bad, open, unknown.
+TONE = {'#0E7C7B': 'g', '#E11D48': 'r', '#2563EB': 'b', '#94A3B8': 'n'}
+CHART = {'#E2E8F0': '#2E3E4E', '#CBD5E1': '#2E3E4E', '#DB2777': '#E3C566', '#0E7C7B': '#5DBFB3', '#E11D48': '#E8877E',
+         '#2563EB': '#8FB2EC', '#64748B': '#A9B4BF', '#94A3B8': '#A9B4BF', '#0B1026': '#FFFFFF'}
 
 
 def esc(s):
@@ -60,6 +64,28 @@ def table(head, rows, cls=''):
     r = '\n'.join('<tr>' + ''.join(f'<th scope="row">{x}</th>' if i == 0 else f'<td>{x}</td>' for i, x in enumerate(row)) + '</tr>' for row in rows)
     top = f'<thead><tr>{h}</tr></thead>' if any(head) else ''
     return f'<div class="scroll"><table{cls}>{top}<tbody>\n{r}\n</tbody></table></div>'
+
+
+def tone(style):
+    return next((t for c, t in TONE.items() if c in style.upper()), 'n')
+
+
+def legend(key):
+    return '<p class="legend">' + ' '.join(f'<span><i class="{tone(i["style"])}"></i>{esc(str(i.next_sibling).strip())}</span>' for i in key('i')) + '</p>'
+
+
+def meters(rows):
+    """[name, value text, width in percent, extra class]"""
+    return table(['', ''], [[n, f'<span class="meter{" " + c if c else ""}" style="--w:{w:.1f}%"></span><b>{v}</b>'] for n, v, w, c in rows], ' class="bars"')
+
+
+def chart(svg, label):
+    t = str(svg)
+    t = re.sub(r'^<svg[^>]*?(viewbox="[^"]+")[^>]*>', lambda m: f'<svg {m[1].replace("viewbox", "viewBox")} role="img" aria-label="{html.escape(label)}">', t, flags=re.I)
+    t = re.sub(r'(\d+\.\d)\d+', r'\1', re.sub(r'style="fill:#fff"', 'fill="#0A1520"', t))
+    for a, b in CHART.items():
+        t = re.sub(a, b, t, flags=re.I)
+    return f'<div class="scroll chart">{t}</div>'
 
 
 def bare(s):
@@ -101,7 +127,8 @@ class Writer:
                 out.append(self.stacked(c, key))
                 i += key is not None
             elif cls == 'key':
-                continue
+                if out and '<svg' in out[-1]:
+                    out.append(legend(c))
             elif cls == 'two' and len(c.select('table')) == 2 and not c.find('div', class_='bt'):
                 a, b = c('table')
                 for tr in b.tbody('tr'):
@@ -115,13 +142,19 @@ class Writer:
         labels = {}
         for k in key('i'):
             labels[k['style'].split('#')[1][:6].upper()] = str(k.next_sibling).strip()
-        rows = []
+        out = ''
         for s in c.find_all('span', recursive=False):
             seg = s.find_next_sibling('div')('i')
-            total = int(re.search(r'(\d+)건$', txt(s))[1]) if re.search(r'(\d+)건$', txt(s)) else 0
+            total = int(m[1]) if (m := re.search(r'(\d+)건$', txt(s))) else 0
             known = sum(int(txt(x) or 0) for x in seg)
-            rows.append([esc(txt(s))] + [next((f"{txt(x) or total - known}건" for x in seg if col in x['style'].upper()), '0건') for col in labels])
-        return table(['구분', *labels.values()], rows)
+            part, words = '', []
+            for x in seg:
+                n = int(txt(x) or total - known)
+                w = float(re.search(r'width:([\d.]+)', x['style'])[1])
+                part += f'<i class="{tone(x["style"])}" style="width:{w}%">{n if w >= 6 else ""}</i>'
+                words.append(f"{labels.get(x['style'].split('#')[1][:6].upper(), '')} {n}건")
+            out += f'<li><strong>{esc(txt(s))}</strong> <span>{esc(", ".join(words))}</span><div class="stack" aria-hidden="true">{part}</div></li>'
+        return f'<ul class="stacks">{out}</ul>'
 
     def tab(self, t):
         cls = t.get('class') or ['']
@@ -169,7 +202,14 @@ class Writer:
         kids = c.find_all(True, recursive=False)
         if n in ('br', 'col', 'colgroup', 'svg', 'img') and cls != 'share':
             if n == 'svg' and '일본 중국 한국 그 밖' in txt(c):
-                return table(['연도', '한국의 비중'], re.findall(r'(\d{4}\*?) ([\d.]+%)', txt(c)))
+                return meters([(y, v + '%', float(v) / 6.8 * 100, '') for y, v in re.findall(r'(\d{4}\*?) ([\d.]+)%', txt(c))])
+            if n == 'svg' and cls != 'dn_':
+                got = re.findall(r'([\d.]+)% (\d{4})(?= |$)', txt(c))
+                if len(got) > 5:
+                    top = max(float(v) for v, _ in got)
+                    return meters([(y, v + '%', float(v) / top * 100, '') for v, y in got])
+                h = c.find_previous('h3')
+                return chart(c, txt(h) if h else '그래프')
             return ''
         if cls == 'pill':
             return ''
@@ -198,6 +238,11 @@ class Writer:
         if cls == 'dark':
             return f'<p>{esc(txt(c.p))}: ' + ', '.join(f"{esc(txt(d).replace(txt(d.b), '', 1).strip())} <strong>{esc(txt(d.b))}</strong>" for d in c.div.find_all('div', recursive=False)) + '</p>'
         if cls == 'hb':
+            if 'nat' not in c['class']:
+                colors = {tone(i['style']) for i in c('i')}
+                two = colors == {'g', 'r'}
+                return meters([(esc(txt(x)), esc(txt(x.find_next_sibling('em'))), float(re.search(r'width:([\d.]+)', x.find_next_sibling('div').i['style'])[1]),
+                                tone(x.find_next_sibling('div').i['style']) if two else '') for x in c.find_all('span', recursive=False)])
             rows = []
             for s in c.find_all('span', recursive=False):
                 em = s.find_next_sibling('em')
