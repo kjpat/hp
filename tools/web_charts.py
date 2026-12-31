@@ -11,6 +11,9 @@ _reports/<slug>/charts.json is a list of charts, each drawn as plain HTML (no pi
   type "rates":  rows [[label, part, whole, colour], ...] as small donuts
   type "steps":  rows [[year, name, text, colour], ...] as a vertical timeline
   type "shots":  rows [[file, alt, width, height, full width?], ...] cut from the report PDF
+  type "paper":  no chart; "at" = "0-3,7" shows those bar, stack, heat and line blocks of the body in the
+                 look of the report PDF (white card, report colours), with the h4 above as the title
+                 Any other chart takes "paper": true
   type "mix":    no chart; gives every row of the plain bar tables its own colour
   type "heat":   cols [names], rows [[label, [values]], ...]
 Colours: t teal, r red, v violet, b blue, p pink, o orange, y yellow, n grey.
@@ -110,6 +113,15 @@ def table(m):
     return head.replace('<table', '<table class="cardy"', 1) + '<tbody>' + re.sub(r'<tr>.*?</tr>', row, body, flags=re.S)
 
 
+BLOCK = re.compile(r'(?:<h4>([^<]*)</h4>\n)?(<div class="scroll"><table class="(?:bars|heat)[^"]*">.*?</table></div>|<ul class="stacks">.*?</ul>|<div class="scroll chart(?: wide)?">.*?</svg></div>)(\n<p class="legend">.*?</p>)?', re.S)
+
+
+def paper(m):
+    title = f'<figcaption>{m[1]}</figcaption>' if m[1] else ''
+    wide = ' only-wide' if 'chart wide' in m[2] else ''
+    return f'<figure class="viz paper{wide}">{title}{m[2]}{m[3] or ""}</figure>'
+
+
 def apply(slug, body):
     table.n = -1
     for old, new in BRIGHT.items():
@@ -120,12 +132,19 @@ def apply(slug, body):
         if c['type'] == 'mix':
             body = body.replace('class="bars c-', 'class="bars mix c-')
             continue
+        if c['type'] == 'paper':
+            pick = {i for p in c['at'].split(',') for a, _, b in [p.partition('-')] for i in range(int(a), int(b or a) + 1)}
+            count = iter(range(999))
+            body = BLOCK.sub(lambda m: paper(m) if next(count) in pick else m[0], body)
+            continue
         new, at = draw(c, n), c['at']
+        if c.get('paper'):
+            new = new.replace('class="viz"', 'class="viz paper"')
         if at.endswith('.webp'):
             hit = [m for m in re.finditer(r'<figure>.*?</figure>', body, re.S) if at in m[0]]
         elif at.startswith('svg:'):
             hit = list(re.finditer(r'<div class="scroll chart">', body))[int(at[4:]):][:1]
-            new = new.replace('class="viz"', 'class="viz phone"') + '<div class="scroll chart wide">'
+            new = new.replace('class="viz', 'class="phone viz') + '<div class="scroll chart wide">'
         else:
             hit = [m for m in re.finditer(r'<h[23][^>]*>.*?</h[23]>', body, re.S) if strip(m[0]).startswith(at)]
             new = hit[0][0] + new if hit else ''
