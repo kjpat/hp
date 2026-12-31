@@ -9,6 +9,7 @@ meta.json are optional, so a short notice needs only a title, summary and body.
 """
 import html, json, re
 from pathlib import Path
+import web_charts
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = 'https://www.kjpat.net/'
@@ -23,7 +24,7 @@ def load():
     for meta in ROOT.glob('_reports/*/meta.json'):
         p = json.loads(meta.read_text('utf-8'))
         p['slug'] = meta.parent.name
-        p['body'] = (meta.parent / 'body.html').read_text('utf-8')
+        p['body'] = web_charts.apply(p['slug'], (meta.parent / 'body.html').read_text('utf-8'))
         for name, *_ in p['files']:
             if p.get('release'):
                 continue
@@ -174,11 +175,13 @@ def post(p, near):
     </div></div>
     {stats}
     <div class="container read">
-      <nav class="toc" aria-label="목차"><h2>목차</h2><ol>{toc}</ol></nav>
+      <nav class="toc" id="toc" aria-label="목차"><details open><summary>목차</summary><ol>{toc}</ol></details></nav>
+      <script>if (matchMedia("(max-width:860px)").matches) document.querySelector(".toc details").open = false</script>
       <article class="prose">
 {p['body'].replace('{FILES}', f"{up}files/{p['slug']}/")}<p class="rights">&copy; {p['date'][:4]} 이두환 일본변리사. 출처(KJ특허사무소, <a href="{SITE}">www.kjpat.net</a>)를 밝히고 인용하실 수 있습니다. 전체를 옮겨 싣는 것은 사전 동의가 필요합니다.</p>
 </article>
     </div>
+    <a class="totoc" href="#toc" onclick="document.querySelector('.toc details').open = true">목차</a>
     {gallery}
     <section><div class="container"><h2>일본 상표 출원을 준비하고 계신가요?</h2><p class="lead">지정상품 선정부터 출원까지 한국어로 상담해 드립니다.</p>
       <p class="btns"><a class="btn solid" href="{up}contact.html">문의하기</a><a class="btn" href="../">목록으로</a></p>
