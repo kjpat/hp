@@ -27,9 +27,10 @@ FIX = [('막대는 해당 조문이 포함된 통지 중 거절로 종결된 비
        ('사례 견본이미지: 최종 거절', '최종 거절'), (' / 오른쪽: 함께 인용된', ', 함께 인용된'),
        ('1,249건 24.7% 거절이유통지. 100건 중 약 25건꼴 3,807건 75.3% 통지 미확인', '거절이유통지 <strong>1,249건</strong>(24.7%), 통지 미확인 <strong>3,807건</strong>(75.3%)')]
 # Report colors on paper -> the same meaning on the dark page: good, bad, open, unknown.
-TONE = {'#0E7C7B': 'g', '#E11D48': 'r', '#2563EB': 'b', '#94A3B8': 'n'}
+TONE = {'#0E7C7B': 'g', '#E11D48': 'r', '#2563EB': 'b', '#94A3B8': 'n', '#D97706': 'o', '#7C3AED': 'p'}
+PAIRS = ({'g', 'r'}, {'g', 'o'}, {'o', 'n'})
 CHART = {'#E2E8F0': '#2E3E4E', '#CBD5E1': '#2E3E4E', '#DB2777': '#E3C566', '#0E7C7B': '#5DBFB3', '#E11D48': '#E8877E',
-         '#2563EB': '#8FB2EC', '#64748B': '#A9B4BF', '#94A3B8': '#A9B4BF', '#0B1026': '#FFFFFF'}
+         '#2563EB': '#8FB2EC', '#64748B': '#A9B4BF', '#94A3B8': '#A9B4BF', '#0B1026': '#FFFFFF', '#D97706': '#E9A35B'}
 
 
 def esc(s):
@@ -50,6 +51,8 @@ def inline(e):
             out += '<br>'
         elif c.name in ('svg', 'img', 'i') and not txt(c):
             continue
+        elif c.name == 'a' and c.get('href', '').startswith('#'):
+            out += f'<a href="{c["href"]}">{inline(c)}</a>'
         elif c.name in ('b', 'strong'):
             out += f'<strong>{inline(c)}</strong>'
         elif c.name in ('small', 'div', 'p'):
@@ -127,7 +130,7 @@ class Writer:
                 out.append(self.stacked(c, key))
                 i += key is not None
             elif cls == 'key':
-                if out and '<svg' in out[-1]:
+                if out and ('<svg' in out[-1] or '"meter o"' in out[-1]):
                     out.append(legend(c))
             elif cls == 'two' and len(c.select('table')) == 2 and not c.find('div', class_='bt'):
                 a, b = c('table')
@@ -145,14 +148,15 @@ class Writer:
         out = ''
         for s in c.find_all('span', recursive=False):
             seg = s.find_next_sibling('div')('i')
-            total = int(m[1]) if (m := re.search(r'(\d+)건$', txt(s))) else 0
+            m = re.search(r'(\d+)(건|개 류|개)$', txt(s))
+            total, unit = (int(m[1]), m[2]) if m else (0, '건')
             known = sum(int(txt(x) or 0) for x in seg)
             part, words = '', []
             for x in seg:
                 n = int(txt(x) or total - known)
                 w = float(re.search(r'width:([\d.]+)', x['style'])[1])
                 part += f'<i class="{tone(x["style"])}" style="width:{w}%">{n if w >= 6 else ""}</i>'
-                words.append(f"{labels.get(x['style'].split('#')[1][:6].upper(), '')} {n}건")
+                words.append(f"{labels.get(x['style'].split('#')[1][:6].upper(), '')} {n}{unit}")
             out += f'<li><strong>{esc(txt(s))}</strong> <span>{esc(", ".join(words))}</span><div class="stack" aria-hidden="true">{part}</div></li>'
         return f'<ul class="stacks">{out}</ul>'
 
@@ -164,6 +168,9 @@ class Writer:
         if 'mx' in cls:
             data = [[bare(inline(r[0])), ', '.join(head[j] for j in range(1, len(r) - 1) if r[j].find('i')), inline(r[-1])] for r in body]
             return table(['상표', '의견서에서 주장한 내용', '결과'], data)
+        if 'hm' in cls:
+            data = ''.join(f'<tr><th scope="row">{txt(r[0])}</th><td>{txt(r[1])}</td>' + ''.join(f'<td class="{(x.get("class") or [""])[0]}">{txt(x)}</td>' for x in r[2:]) + '</tr>\n' for r in body)
+            return '<div class="scroll"><table class="heat"><thead><tr>' + ''.join(f'<th scope="col">{h}</th>' for h in head) + f'</tr></thead><tbody>\n{data}</tbody></table></div>'
         if 'ck' in cls:
             return '<ol>' + ''.join(f"<li>{' '.join(filter(None, (inline(x) for x in r)))}</li>" for r in body) + '</ol>'
         if 'yr' in cls:
@@ -209,7 +216,7 @@ class Writer:
                     top = max(float(v) for v, _ in got)
                     return meters([(y, v + '%', float(v) / top * 100, '') for v, y in got])
                 h = c.find_previous('h3')
-                return chart(c, txt(h) if h else '그래프')
+                return chart(c, c.get('aria-label') or (txt(h) if h else '그래프'))
             return ''
         if cls == 'pill':
             return ''
@@ -240,7 +247,7 @@ class Writer:
         if cls == 'hb':
             if 'nat' not in c['class']:
                 colors = {tone(i['style']) for i in c('i')}
-                two = colors == {'g', 'r'}
+                two = colors in PAIRS
                 return meters([(esc(txt(x)), esc(txt(x.find_next_sibling('em'))), float(re.search(r'width:([\d.]+)', x.find_next_sibling('div').i['style'])[1]),
                                 tone(x.find_next_sibling('div').i['style']) if two else '') for x in c.find_all('span', recursive=False)])
             rows = []
@@ -310,6 +317,12 @@ class Writer:
             jp = txt(q)
             return (f"<h4>{esc(txt(h.b))} ({esc(txt(h.i))})</h4><p class=note>{esc(txt(h.small))}</p><p><strong>{esc(txt(c.select_one('.rbk')))}</strong></p>"
                     + self.block(c.dl, '') + f'<p lang="ja">{esc(jp)}</p><p>{inline(ko)}</p>')
+        if cls == 'full':
+            # Full text of the goods: the report's own subject stays open, the others are folded.
+            title = re.sub(r'\s*(?:<br>|, )\s*(?=\d+개 항목)', ', ', inline(c.h4))
+            jp, ko = c.select_one('.jp'), c.select_one('.ko')
+            text = f'<p class="note">일본어 전문</p><p lang="ja">{inline(jp)}</p><p class="note">한국어 번역 전문</p><p>{inline(ko)}</p>'
+            return f'<h4>{title}</h4>{text}' if 'own' in c['class'] else f'<details><summary>{title}</summary>{text}</details>'
         if cls in ('cp', 'half'):
             if cls == 'half':
                 h = c.h5.extract()

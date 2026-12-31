@@ -54,6 +54,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .stack{display:flex;gap:2px;height:1.7rem;margin-top:.4rem;border-radius:3px;overflow:hidden}.stack i{display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:.9rem;color:#0A1520;min-width:3px}
 .chart{margin:1rem 0}.chart svg{display:block;width:100%;min-width:34rem;height:auto}.chart text:not([fill]){fill:#C6CDD4}
 .prose .legend{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;color:var(--muted);font-size:.9rem}.legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;margin-right:.4rem}
+.meter.o,.stack .o,.legend .o{background:var(--gold)}.stack .p,.legend .p{background:#B79CF0}.meter.n{background:#6F7F8E}
+.heat td[class^=h]{text-align:center;font-weight:600;border-left:2px solid var(--navy)}.heat th:nth-child(n+3){text-align:center}.heat .h0{color:#7F8D9A}.heat .h1{background:rgba(93,191,179,.18)}.heat .h2{background:rgba(93,191,179,.36)}.heat .h3{background:rgba(93,191,179,.5);color:#fff}.heat .h4{background:#5DBFB3;color:#0A1520}
 .prose .nw{white-space:nowrap}
 .prose details :is(th,td){font-size:.9rem;padding:.55rem .8rem .55rem 0;min-width:0}
 .prose details{margin:1rem 0 1.5rem}.prose summary{cursor:pointer;color:var(--gold-2);font-weight:700;padding:.6rem 0}
