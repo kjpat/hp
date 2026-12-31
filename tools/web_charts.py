@@ -10,6 +10,8 @@ _reports/<slug>/charts.json is a list of charts, each drawn as plain HTML (no pi
   type "donut":  rows [[label, value, colour], ...], "center": text in the hole
   type "rates":  rows [[label, part, whole, colour], ...] as small donuts
   type "steps":  rows [[year, name, text, colour], ...] as a vertical timeline
+  type "shots":  rows [[file, alt, width, height, full width?], ...] cut from the report PDF
+  type "mix":    no chart; gives every row of the plain bar tables its own colour
   type "heat":   cols [names], rows [[label, [values]], ...]
 Colours: t teal, r red, v violet, b blue, p pink, o orange, y yellow, n grey.
 """
@@ -21,6 +23,7 @@ E = lambda s: html.escape(str(s))
 CYCLE = 'ptvbo'
 fmt = lambda v: f'{v:,}'
 span = lambda s: sum(1 if ord(x) > 0x2fff else .6 for x in s)  # rough width in full-size characters
+BRIGHT = {'#5DBFB3': '#3CC4B2', '#E8877E': '#FF7081', '#8FB2EC': '#62A4FF', '#E3C566': '#F778B8', '#E9A35B': '#FFA64D'}  # line drawings use the chart palette
 strip = lambda s: re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', s)).strip()
 
 
@@ -66,6 +69,9 @@ def draw(c, n):
             f'<li>{ring([(a, k), (b - a, "track")], f"{a / b * 100:.1f}%")}<b style="color:var(--{k})">{fmt(a)} / {fmt(b)}</b><span>{E(l)}</span></li>' for l, a, b, k in rows) + '</ul>'
     elif kind == 'steps':
         out = '<ol class="g-steps">' + ''.join(f'<li style="--c:var(--{k})"><b>{E(y)}</b><span><strong>{E(a)}</strong>{E(b)}</span></li>' for y, a, b, k in rows) + '</ol>'
+    elif kind == 'shots':
+        out = '<div class="shots">' + ''.join(
+            f'<a class="{"full" if full else "half"}" href="{{FILES}}{f}"><img src="{{FILES}}{f}" alt="{E(alt)}" width="{w}" height="{h}" loading="lazy"></a>' for f, alt, w, h, full in rows) + '</div>'
     elif kind == 'heat':
         top = max(v for _, vs in rows for v in vs)
         cell = lambda v: f'<td class="h{0 if not v else 1 if v < top * .1 else 2 if v < top * .25 else 3 if v < top * .5 else 4}">{fmt(v) if v else "–"}</td>'
@@ -106,9 +112,14 @@ def table(m):
 
 def apply(slug, body):
     table.n = -1
+    for old, new in BRIGHT.items():
+        body = body.replace(f'"{old}"', f'"{new}"')
     body = re.sub(r'<table.*?</table>', table, body, flags=re.S)
     src = ROOT / '_reports' / slug / 'charts.json'
     for n, c in enumerate(json.loads(src.read_text('utf-8')) if src.is_file() else []):
+        if c['type'] == 'mix':
+            body = body.replace('class="bars c-', 'class="bars mix c-')
+            continue
         new, at = draw(c, n), c['at']
         if at.endswith('.webp'):
             hit = [m for m in re.finditer(r'<figure>.*?</figure>', body, re.S) if at in m[0]]

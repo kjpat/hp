@@ -114,6 +114,8 @@ body{word-break:keep-all;overflow-wrap:anywhere}
 .prose .g-steps{border-left:3px solid var(--track);margin-left:.4rem}.prose .g-steps li{position:relative;padding:0 0 1.1rem 1.4rem}.prose .g-steps li:last-child{padding-bottom:0}.g-steps li::before{content:"";position:absolute;left:-10px;top:.4rem;width:17px;height:17px;border-radius:50%;background:var(--c)}
 .g-steps b{color:var(--c);display:block}.g-steps strong{margin-right:.5rem}.g-steps span{color:#E6EAEE}
 .viz .heat{margin:0}.viz .heat th,.viz .heat td{padding:.4rem .5rem;border-bottom:2px solid var(--navy-2)}.viz .heat td[class^=h]{border-left-color:var(--navy-2)}.viz .heat th:nth-child(n+2){text-align:center}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;align-items:start}.shots a{display:block;background:#fff;border-radius:8px;overflow:hidden}.shots .full{grid-column:1/-1}.shots img{display:block;width:100%;height:auto}
+.mix tr:nth-child(5n+1){--c:var(--t)}.mix tr:nth-child(5n+2){--c:var(--v)}.mix tr:nth-child(5n+3){--c:var(--b)}.mix tr:nth-child(5n+4){--c:var(--p)}.mix tr:nth-child(5n){--c:var(--o)}
 .viz.phone{display:none}
 
 @media(max-width:860px){
@@ -154,6 +156,7 @@ body{word-break:keep-all;overflow-wrap:anywhere}
  .g-rates{grid-template-columns:1fr 1fr}
  .viz.phone{display:block}.chart.wide{display:none}
  .chart::after{content:"옆으로 밀어서 보세요";display:block;position:sticky;left:0;color:var(--gold-2);font-size:.85rem;margin-top:.4rem}
+ .shots{grid-template-columns:1fr}.prose .viz:has(.shots){padding:1rem .6rem}.shots::after{content:"그림을 누르면 크게 열립니다";color:var(--gold-2);font-size:.85rem}
  .zoom::after,figure>a:not(.zoom)::after{content:"그림을 누르면 크게 열립니다";display:block;font-size:.85rem;margin-top:.35rem}
  .cover{padding:2rem 0}.cover h1{font-size:1.65rem}
  section{padding:2.75rem 0}
