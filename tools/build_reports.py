@@ -188,6 +188,34 @@ def post(p, near):
       {f'<ul class="near">{near}</ul>' if near else ''}</div></section>''', 'board/index.html', f"files/{p['slug']}/card-01.jpg" if cover else None, article(p, path.replace('index.html', '')))
 
 
+def highlight(posts):
+    """Put the three posts named in _reports/highlight.json, in that order, on the home page."""
+    picks = json.loads((ROOT / '_reports/highlight.json').read_text('utf-8'))
+    by = {p['slug']: p for p in posts}
+    if len(picks) != 3 or len(set(picks)) != 3 or not set(picks) <= set(by):
+        raise SystemExit('highlight.json must name three different posts')
+    items = ''.join(f'''
+            <li><a href="board/{s}/">{f'<img src="files/{s}/card-01.jpg" width="792" height="990" loading="lazy" alt="">' if by[s].get('cards') else ''}<span><small>{E(by[s]['category'])}, {day(by[s])}</small><strong>{E(by[s]['title'])}</strong></span></a></li>''' for s in picks)
+    path = ROOT / 'index.html'
+    old = path.read_bytes().decode('utf-8')
+    block = f'''<!-- highlight:start -->
+<section class="section highlight">
+    <div class="container">
+        <h2>주요 자료</h2>
+        <ul>{items}
+        </ul>
+        <p><a href="board/">자료실 전체 보기</a></p>
+    </div>
+</section>
+<!-- highlight:end -->'''
+    if '\r\n' in old:
+        block = block.replace('\n', '\r\n')
+    new, n = re.subn(r'<!-- highlight:start -->.*?<!-- highlight:end -->', lambda m: block, old, flags=re.S)
+    if n != 1:
+        raise SystemExit('index.html needs one highlight:start/end pair')
+    path.write_bytes(new.encode('utf-8'))
+
+
 def sitemap(posts):
     path = ROOT / 'sitemap.xml'
     xml = path.read_bytes().decode('utf-8')
@@ -207,5 +235,6 @@ def sitemap(posts):
 if __name__ == '__main__':
     found = load()
     board(found)
+    highlight(found)
     sitemap(found)
     print(f'{len(found)} report(s) built')

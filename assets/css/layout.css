@@ -515,3 +515,15 @@ html[lang="ko"] .footer-links a:hover {
   justify-content: center;
   align-items: center;
 }
+
+/* Home page: the three posts chosen in _reports/highlight.json */
+.highlight h2{font-size:1.6rem;margin-bottom:1.25rem}
+.highlight ul{list-style:none;padding:0;margin:0;display:grid;gap:1.25rem}
+.highlight li a{display:grid;grid-template-columns:7rem 1fr;gap:1rem;align-items:center;height:100%;color:inherit;text-decoration:none;word-break:keep-all}
+.highlight img{width:100%;height:auto;display:block;border-radius:4px}
+.highlight small{display:block;color:#D4AF37;font-size:.9rem;margin-bottom:.3rem}
+.highlight strong{display:block;color:#fff;font-size:1.05rem;line-height:1.5}
+.highlight li a:hover strong{text-decoration:underline}
+.highlight a:focus-visible{outline:3px solid #D4AF37;outline-offset:4px}
+.highlight p{margin:1.5rem 0 0}.highlight p a{display:inline-block;padding:.6rem 0;color:#D4AF37;text-decoration:underline}
+@media(min-width:768px){.highlight ul{grid-template-columns:repeat(3,1fr);gap:2rem}.highlight li a{grid-template-columns:1fr;align-content:start;align-items:start}}
